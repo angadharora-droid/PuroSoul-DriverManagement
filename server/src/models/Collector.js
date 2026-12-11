@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
+import { LOGIN_ID_MESSAGE, LOGIN_ID_PATTERN, dropEmptyLoginId } from '../utils/loginId.js';
 
 const collectorSchema = new mongoose.Schema(
   {
@@ -12,6 +13,8 @@ const collectorSchema = new mongoose.Schema(
       trim: true,
       match: [/^\d{10}$/, 'Collector mobile must be a 10-digit number'],
     },
+    // Optional sign-in name set by an admin (utils/loginId.js); unset when blank.
+    loginId: { type: String, trim: true, lowercase: true, set: dropEmptyLoginId, match: [LOGIN_ID_PATTERN, LOGIN_ID_MESSAGE] },
     passwordHash: { type: String, required: true },
     // Wrong-try lock on sign-in (utils/lockout.js).
     failedAttempts: { type: Number, default: 0 },
@@ -30,6 +33,9 @@ const collectorSchema = new mongoose.Schema(
     },
   }
 );
+
+// Unique among collectors that have a login ID ($gt: '' works on MongoDB and DocumentDB).
+collectorSchema.index({ loginId: 1 }, { unique: true, partialFilterExpression: { loginId: { $gt: '' } } });
 
 collectorSchema.methods.setPassword = async function (plain) {
   this.passwordHash = await bcrypt.hash(plain, 10);

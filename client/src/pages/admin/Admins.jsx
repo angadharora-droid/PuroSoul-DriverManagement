@@ -4,6 +4,7 @@ import { Button, Field, Input, Alert, Modal, EmptyState, Avatar, TableSkeleton, 
 import { useToast } from '../../components/toast';
 import { useAuth } from '../../context/AuthContext';
 import { passwordPolicyError, ADMIN_PASSWORD_HINT } from '../../utils/password';
+import { loginIdError, normalizeLoginId } from '../../utils/loginId';
 
 export default function Admins() {
   const [admins, setAdmins] = useState(null);
@@ -31,12 +32,13 @@ export default function Admins() {
       ) : (
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
+            <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/80 text-left text-[11px] uppercase tracking-wide text-slate-500">
                   <th className="px-4 py-3 font-semibold">Name</th>
                   <th className="px-4 py-3 font-semibold">Email (login)</th>
                   <th className="px-4 py-3 font-semibold">Mobile</th>
+                  <th className="px-4 py-3 font-semibold">Login ID</th>
                   <th className="px-4 py-3 font-semibold">Status</th>
                   <th className="px-4 py-3"><span className="sr-only">Actions</span></th>
                 </tr>
@@ -52,6 +54,7 @@ export default function Admins() {
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-600">{a.email}</td>
                     <td className="px-4 py-3 text-xs text-slate-600">{a.mobile || <span className="text-slate-400">—</span>}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-slate-600">{a.loginId || <span className="font-sans text-slate-400">—</span>}</td>
                     <td className="px-4 py-3">
                       <span
                         className={`inline-flex items-center gap-1 rounded-full py-0.5 pl-1.5 pr-2.5 text-xs font-semibold ${
@@ -88,7 +91,7 @@ function AdminModal({ admin, onClose, onSaved }) {
   const { user } = useAuth();
   const isNew = admin === 'new';
   const isSelf = !isNew && admin && admin._id === user?.id;
-  const [form, setForm] = useState({ name: '', email: '', mobile: '', password: '', isActive: true });
+  const [form, setForm] = useState({ name: '', email: '', mobile: '', loginId: '', password: '', isActive: true });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -97,8 +100,8 @@ function AdminModal({ admin, onClose, onSaved }) {
     setError('');
     setForm(
       isNew
-        ? { name: '', email: '', mobile: '', password: '', isActive: true }
-        : { name: admin.name, email: admin.email, mobile: admin.mobile || '', password: '', isActive: admin.isActive }
+        ? { name: '', email: '', mobile: '', loginId: '', password: '', isActive: true }
+        : { name: admin.name, email: admin.email, mobile: admin.mobile || '', loginId: admin.loginId || '', password: '', isActive: admin.isActive }
     );
   }, [admin, isNew]);
 
@@ -106,13 +109,21 @@ function AdminModal({ admin, onClose, onSaved }) {
 
   async function save(e) {
     e.preventDefault();
+    const idError = loginIdError(form.loginId);
+    if (idError) return setError(idError);
     if (form.password) {
       const pwdError = passwordPolicyError(form.password, true);
       if (pwdError) return setError(pwdError);
     }
     setBusy(true);
     setError('');
-    const payload = { name: form.name.trim(), email: form.email.trim(), mobile: form.mobile.trim(), isActive: form.isActive };
+    const payload = {
+      name: form.name.trim(),
+      email: form.email.trim(),
+      mobile: form.mobile.trim(),
+      loginId: normalizeLoginId(form.loginId),
+      isActive: form.isActive,
+    };
     if (form.password) payload.password = form.password;
     try {
       if (isNew) await api.post('/api/admins', payload);
@@ -151,6 +162,17 @@ function AdminModal({ admin, onClose, onSaved }) {
             placeholder="9876543210"
             value={form.mobile}
             onChange={(e) => setForm((f) => ({ ...f, mobile: e.target.value.replace(/\D/g, '').slice(0, 10) }))}
+          />
+        </Field>
+        <Field label="Login ID (optional)" hint="Another way to log in. Small letters, numbers, dots, dashes or underscores, starting with a letter. Leave blank for none.">
+          <Input
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={30}
+            placeholder="e.g. rakesh.k"
+            value={form.loginId}
+            onChange={(e) => setForm((f) => ({ ...f, loginId: e.target.value }))}
           />
         </Field>
         <Field label={isNew ? 'PIN or password' : 'Reset PIN or password (leave blank to keep current)'} required={isNew} hint={ADMIN_PASSWORD_HINT}>

@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
+import { LOGIN_ID_MESSAGE, LOGIN_ID_PATTERN, dropEmptyLoginId } from '../utils/loginId.js';
 
 /**
  * A receiver takes cash off a collector at the end of a run (accounts, plant,
@@ -22,6 +23,9 @@ const receiverSchema = new mongoose.Schema(
       trim: true,
       match: [/^\d{10}$/, 'Receiver mobile must be a 10-digit number'],
     },
+    // Optional sign-in name set by an admin (utils/loginId.js); unset when blank.
+    // Only useful once a password is set (canCollect).
+    loginId: { type: String, trim: true, lowercase: true, set: dropEmptyLoginId, match: [LOGIN_ID_PATTERN, LOGIN_ID_MESSAGE] },
     // Set only when this receiver has also been granted the ability to collect
     // cash (log in and use the same OTP collection flow as a Collector).
     passwordHash: { type: String, default: null },
@@ -43,6 +47,9 @@ const receiverSchema = new mongoose.Schema(
     },
   }
 );
+
+// Unique among receivers that have a login ID ($gt: '' works on MongoDB and DocumentDB).
+receiverSchema.index({ loginId: 1 }, { unique: true, partialFilterExpression: { loginId: { $gt: '' } } });
 
 // True once an admin has set a password for this receiver — i.e. they can log
 // in and collect cash in addition to receiving handovers.

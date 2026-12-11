@@ -8,6 +8,7 @@ import { signToken, requireAuth } from '../middleware/auth.js';
 import { verifySsoToken } from '../lib/ssoClient.js';
 import { passwordPolicyError } from '../utils/password.js';
 import { checkSignInPassword, lockedMessage } from '../utils/lockout.js';
+import { looksLikeLoginId } from '../utils/loginId.js';
 
 const router = Router();
 
@@ -23,7 +24,9 @@ router.post('/collector/login', loginLimiter, async (req, res) => {
   const { mobile, password } = req.body || {};
   if (!mobile || !password) return res.status(400).json({ error: 'Mobile and PIN/password are required' });
 
-  const collector = await Collector.findOne({ mobile: String(mobile).trim() });
+  // `mobile` may also carry a login ID (starts with a letter; a mobile never does).
+  const raw = String(mobile).trim();
+  const collector = await Collector.findOne(looksLikeLoginId(raw) ? { loginId: raw.toLowerCase() } : { mobile: raw });
   const check = collector ? await checkSignInPassword(collector, password) : { ok: false };
   if (check.lockedMinutes) return res.status(423).json({ error: lockedMessage(check.lockedMinutes) });
   if (!check.ok || !collector.isActive) return res.status(401).json({ error: 'Invalid mobile number or PIN/password' });
@@ -41,7 +44,9 @@ router.post('/receiver/login', loginLimiter, async (req, res) => {
   const { mobile, password } = req.body || {};
   if (!mobile || !password) return res.status(400).json({ error: 'Mobile and PIN/password are required' });
 
-  const receiver = await Receiver.findOne({ mobile: String(mobile).trim() });
+  // `mobile` may also carry a login ID (starts with a letter; a mobile never does).
+  const raw = String(mobile).trim();
+  const receiver = await Receiver.findOne(looksLikeLoginId(raw) ? { loginId: raw.toLowerCase() } : { mobile: raw });
   const check = receiver?.passwordHash ? await checkSignInPassword(receiver, password) : { ok: false };
   if (check.lockedMinutes) return res.status(423).json({ error: lockedMessage(check.lockedMinutes) });
   if (!check.ok || !receiver.isActive) return res.status(401).json({ error: 'Invalid mobile number or PIN/password' });
@@ -61,6 +66,8 @@ router.post('/admin/login', loginLimiter, async (req, res) => {
   let admin = null;
   if (raw.includes('@')) {
     admin = await Admin.findOne({ email: raw.toLowerCase() });
+  } else if (looksLikeLoginId(raw)) {
+    admin = await Admin.findOne({ loginId: raw.toLowerCase() });
   } else {
     // Phone sign-in is admins-only. Compare the last 10 digits so formatting
     // and a country code ("+91 98765-43210") still match a stored mobile. The

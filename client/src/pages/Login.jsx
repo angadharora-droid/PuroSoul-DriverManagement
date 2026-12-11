@@ -62,25 +62,28 @@ export default function Login() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {role === 'collector' || role === 'receiver' ? (
-              <Field label="Mobile number">
+              <Field label="Mobile number or login ID">
                 <Input
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="tel-national"
-                  maxLength={10}
-                  placeholder="10-digit mobile"
+                  type="text"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  maxLength={30}
+                  placeholder="10-digit mobile or login ID"
                   value={mobile}
-                  onChange={(e) => setMobile(e.target.value.replace(/\D/g, ''))}
+                  onChange={(e) => setMobile(e.target.value)}
                   required
                   autoFocus
                 />
               </Field>
             ) : (
-              <Field label="Email or phone number" hint="Phone number sign-in is for admins only">
+              <Field label="Email, phone number or login ID" hint="Phone number sign-in is for admins only">
                 <Input
                   type="text"
                   autoComplete="username"
-                  placeholder="admin@company.com or 9876543210"
+                  autoCapitalize="none"
+                  placeholder="admin@company.com, 9876543210 or login ID"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   required
