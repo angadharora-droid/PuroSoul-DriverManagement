@@ -153,7 +153,7 @@ function AdminModal({ admin, onClose, onSaved }) {
             onChange={(e) => setForm((f) => ({ ...f, mobile: e.target.value.replace(/\D/g, '').slice(0, 10) }))}
           />
         </Field>
-        <Field label={isNew ? 'Password' : 'Reset password (leave blank to keep current)'} required={isNew} hint={ADMIN_PASSWORD_HINT}>
+        <Field label={isNew ? 'PIN or password' : 'Reset PIN or password (leave blank to keep current)'} required={isNew} hint={ADMIN_PASSWORD_HINT}>
           <Input
             type="password"
             autoComplete="new-password"

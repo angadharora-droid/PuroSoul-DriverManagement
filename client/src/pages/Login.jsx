@@ -88,12 +88,12 @@ export default function Login() {
                 />
               </Field>
             )}
-            <Field label="Password">
+            <Field label="PIN or password">
               <div className="relative">
                 <input
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
-                  placeholder="••••••••"
+                  placeholder="6-digit PIN or password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required

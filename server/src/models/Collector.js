@@ -13,6 +13,9 @@ const collectorSchema = new mongoose.Schema(
       match: [/^\d{10}$/, 'Collector mobile must be a 10-digit number'],
     },
     passwordHash: { type: String, required: true },
+    // Wrong-try lock on sign-in (utils/lockout.js).
+    failedAttempts: { type: Number, default: 0 },
+    lockedUntil: { type: Date, default: null },
     isActive: { type: Boolean, default: true },
   },
   {
@@ -20,6 +23,8 @@ const collectorSchema = new mongoose.Schema(
     toJSON: {
       transform(_doc, ret) {
         delete ret.passwordHash;
+        delete ret.failedAttempts;
+        delete ret.lockedUntil;
         return ret;
       },
     },
@@ -28,6 +33,9 @@ const collectorSchema = new mongoose.Schema(
 
 collectorSchema.methods.setPassword = async function (plain) {
   this.passwordHash = await bcrypt.hash(plain, 10);
+  // A new PIN/password (e.g. an admin reset) also lifts any wrong-try lock.
+  this.failedAttempts = 0;
+  this.lockedUntil = null;
 };
 
 collectorSchema.methods.verifyPassword = function (plain) {

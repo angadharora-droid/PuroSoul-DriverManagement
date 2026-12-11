@@ -7,6 +7,7 @@ import Admin from '../models/Admin.js';
 import { signToken, requireAuth } from '../middleware/auth.js';
 import { verifySsoToken } from '../lib/ssoClient.js';
 import { passwordPolicyError } from '../utils/password.js';
+import { checkSignInPassword, lockedMessage } from '../utils/lockout.js';
 
 const router = Router();
 
@@ -20,11 +21,12 @@ const loginLimiter = rateLimit({
 
 router.post('/collector/login', loginLimiter, async (req, res) => {
   const { mobile, password } = req.body || {};
-  if (!mobile || !password) return res.status(400).json({ error: 'Mobile and password are required' });
+  if (!mobile || !password) return res.status(400).json({ error: 'Mobile and PIN/password are required' });
 
   const collector = await Collector.findOne({ mobile: String(mobile).trim() });
-  const ok = collector && collector.isActive && (await collector.verifyPassword(String(password)));
-  if (!ok) return res.status(401).json({ error: 'Invalid mobile number or password' });
+  const check = collector ? await checkSignInPassword(collector, password) : { ok: false };
+  if (check.lockedMinutes) return res.status(423).json({ error: lockedMessage(check.lockedMinutes) });
+  if (!check.ok || !collector.isActive) return res.status(401).json({ error: 'Invalid mobile number or PIN/password' });
 
   res.json({
     token: signToken(collector, 'collector'),
@@ -37,11 +39,12 @@ router.post('/collector/login', loginLimiter, async (req, res) => {
 /** Receiver login — only receivers an admin has granted a password to (canCollect) can sign in. */
 router.post('/receiver/login', loginLimiter, async (req, res) => {
   const { mobile, password } = req.body || {};
-  if (!mobile || !password) return res.status(400).json({ error: 'Mobile and password are required' });
+  if (!mobile || !password) return res.status(400).json({ error: 'Mobile and PIN/password are required' });
 
   const receiver = await Receiver.findOne({ mobile: String(mobile).trim() });
-  const ok = receiver && receiver.isActive && receiver.passwordHash && (await receiver.verifyPassword(String(password)));
-  if (!ok) return res.status(401).json({ error: 'Invalid mobile number or password' });
+  const check = receiver?.passwordHash ? await checkSignInPassword(receiver, password) : { ok: false };
+  if (check.lockedMinutes) return res.status(423).json({ error: lockedMessage(check.lockedMinutes) });
+  if (!check.ok || !receiver.isActive) return res.status(401).json({ error: 'Invalid mobile number or PIN/password' });
 
   res.json({
     token: signToken(receiver, 'receiver'),
@@ -52,7 +55,7 @@ router.post('/receiver/login', loginLimiter, async (req, res) => {
 router.post('/admin/login', loginLimiter, async (req, res) => {
   const { identifier, email, password } = req.body || {};
   const rawId = identifier ?? email; // `email` accepted for older clients
-  if (!rawId || !password) return res.status(400).json({ error: 'Email/phone and password are required' });
+  if (!rawId || !password) return res.status(400).json({ error: 'Email/phone and PIN/password are required' });
 
   const raw = String(rawId).trim();
   let admin = null;
@@ -66,8 +69,9 @@ router.post('/admin/login', loginLimiter, async (req, res) => {
     const digits = raw.replace(/\D/g, '');
     if (digits.length >= 10) admin = await Admin.findOne({ mobile: digits.slice(-10) });
   }
-  const ok = admin && admin.isActive && (await admin.verifyPassword(String(password)));
-  if (!ok) return res.status(401).json({ error: 'Invalid credentials' });
+  const check = admin ? await checkSignInPassword(admin, password) : { ok: false };
+  if (check.lockedMinutes) return res.status(423).json({ error: lockedMessage(check.lockedMinutes) });
+  if (!check.ok || !admin.isActive) return res.status(401).json({ error: 'Invalid credentials' });
 
   res.json({
     token: signToken(admin, 'admin'),
@@ -140,7 +144,7 @@ router.post('/change-password', requireAuth('collector', 'receiver', 'admin'), c
   const account = await Model.findById(req.user.id);
   // 400 (not 401) on a wrong current password — a 401 makes the client log out.
   if (!(await account.verifyPassword(String(currentPassword)))) {
-    return res.status(400).json({ error: 'Current password is incorrect' });
+    return res.status(400).json({ error: 'Current PIN/password is incorrect' });
   }
 
   await account.setPassword(String(newPassword));

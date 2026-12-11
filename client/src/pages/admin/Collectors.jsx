@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { Button, Field, Input, Alert, Modal, EmptyState, Avatar, TableSkeleton, PageHeader } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { passwordPolicyError, PASSWORD_HINT } from '../../utils/password';
 
 export default function Collectors() {
   const [collectors, setCollectors] = useState(null);
@@ -116,6 +117,10 @@ function CollectorModal({ collector, onClose, onSaved }) {
 
   async function save(e) {
     e.preventDefault();
+    if (form.password) {
+      const pwdError = passwordPolicyError(form.password, false);
+      if (pwdError) return setError(pwdError);
+    }
     setBusy(true);
     setError('');
     const payload = {
@@ -160,14 +165,13 @@ function CollectorModal({ collector, onClose, onSaved }) {
             required
           />
         </Field>
-        <Field label={isNew ? 'Password' : 'Reset password (leave blank to keep current)'} required={isNew} hint="Minimum 8 characters">
+        <Field label={isNew ? 'PIN or password' : 'Reset PIN or password (leave blank to keep current)'} required={isNew} hint={PASSWORD_HINT}>
           <Input
             type="password"
             autoComplete="new-password"
             value={form.password}
             onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
             required={isNew}
-            minLength={8}
           />
         </Field>
         {!isNew && (

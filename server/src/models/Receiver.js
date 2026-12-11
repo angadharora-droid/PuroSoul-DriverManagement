@@ -25,6 +25,9 @@ const receiverSchema = new mongoose.Schema(
     // Set only when this receiver has also been granted the ability to collect
     // cash (log in and use the same OTP collection flow as a Collector).
     passwordHash: { type: String, default: null },
+    // Wrong-try lock on sign-in (utils/lockout.js).
+    failedAttempts: { type: Number, default: 0 },
+    lockedUntil: { type: Date, default: null },
     isActive: { type: Boolean, default: true },
   },
   {
@@ -33,6 +36,8 @@ const receiverSchema = new mongoose.Schema(
       virtuals: true,
       transform(_doc, ret) {
         delete ret.passwordHash;
+        delete ret.failedAttempts;
+        delete ret.lockedUntil;
         return ret;
       },
     },
@@ -47,6 +52,9 @@ receiverSchema.virtual('canCollect').get(function () {
 
 receiverSchema.methods.setPassword = async function (plain) {
   this.passwordHash = await bcrypt.hash(plain, 10);
+  // A new PIN/password (e.g. an admin reset) also lifts any wrong-try lock.
+  this.failedAttempts = 0;
+  this.lockedUntil = null;
 };
 
 receiverSchema.methods.verifyPassword = function (plain) {

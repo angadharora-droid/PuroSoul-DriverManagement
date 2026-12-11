@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { Button, Field, Input, Alert, Modal, EmptyState, Avatar, TableSkeleton, PageHeader } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { passwordPolicyError, PASSWORD_HINT } from '../../utils/password';
 
 export default function Receivers() {
   const [receivers, setReceivers] = useState(null);
@@ -127,6 +128,10 @@ function ReceiverModal({ receiver, onClose, onSaved }) {
 
   async function save(e) {
     e.preventDefault();
+    if (form.password) {
+      const pwdError = passwordPolicyError(form.password, false);
+      if (pwdError) return setError(pwdError);
+    }
     setBusy(true);
     setError('');
     const payload = {
@@ -172,11 +177,11 @@ function ReceiverModal({ receiver, onClose, onSaved }) {
           />
         </Field>
         <Field
-          label={receiver?.canCollect ? 'Reset password (leave blank to keep current)' : 'Password (optional)'}
+          label={receiver?.canCollect ? 'Reset PIN or password (leave blank to keep current)' : 'PIN or password (optional)'}
           hint={
             receiver?.canCollect
-              ? 'This receiver can log in and collect cash. Minimum 8 characters.'
-              : 'Set a password to also let this receiver log in and collect cash, exactly like a collector. Leave blank to keep them handover-only. Minimum 8 characters.'
+              ? `This receiver can log in and collect cash. ${PASSWORD_HINT}.`
+              : `Set a PIN or password to also let this receiver log in and collect cash, exactly like a collector. Leave blank to keep them handover-only. ${PASSWORD_HINT}.`
           }
         >
           <Input
@@ -184,7 +189,6 @@ function ReceiverModal({ receiver, onClose, onSaved }) {
             autoComplete="new-password"
             value={form.password}
             onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-            minLength={8}
           />
         </Field>
         {!isNew && (

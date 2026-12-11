@@ -23,6 +23,9 @@ const adminSchema = new mongoose.Schema(
       },
     },
     passwordHash: { type: String, required: true },
+    // Wrong-try lock on sign-in (utils/lockout.js).
+    failedAttempts: { type: Number, default: 0 },
+    lockedUntil: { type: Date, default: null },
     isActive: { type: Boolean, default: true },
   },
   {
@@ -30,6 +33,8 @@ const adminSchema = new mongoose.Schema(
     toJSON: {
       transform(_doc, ret) {
         delete ret.passwordHash;
+        delete ret.failedAttempts;
+        delete ret.lockedUntil;
         return ret;
       },
     },
@@ -38,6 +43,9 @@ const adminSchema = new mongoose.Schema(
 
 adminSchema.methods.setPassword = async function (plain) {
   this.passwordHash = await bcrypt.hash(plain, 10);
+  // A new PIN/password (e.g. an admin reset) also lifts any wrong-try lock.
+  this.failedAttempts = 0;
+  this.lockedUntil = null;
 };
 
 adminSchema.methods.verifyPassword = function (plain) {

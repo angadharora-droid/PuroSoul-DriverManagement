@@ -3,10 +3,11 @@ import { api } from '../api/client';
 import { Alert, Button, Field, Input, Modal, SegmentedControl } from './ui';
 import { useToast } from './toast';
 import { useAuth } from '../context/AuthContext';
+import { ADMIN_PASSWORD_HINT, PASSWORD_HINT, WEAK_PIN_MESSAGE, isWeakPin } from '../utils/password';
 
 const MODES = [
   { value: 'text', label: 'Text password' },
-  { value: 'pin4', label: '4-digit PIN' },
+  { value: 'pin4', label: '4-digit PIN', adminOnly: true },
   { value: 'pin6', label: '6-digit PIN' },
 ];
 
@@ -21,8 +22,9 @@ export default function ChangePasswordModal({ open, onClose }) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // PIN modes exist for admins only; everyone else gets the plain text form.
-  const isPin = isAdmin && mode !== 'text';
+  // Everyone may use a 6-digit PIN; the 4-digit PIN is for admins only.
+  const modes = MODES.filter((m) => isAdmin || !m.adminOnly);
+  const isPin = mode !== 'text' && modes.some((m) => m.value === mode);
   const pinLength = mode === 'pin4' ? 4 : 6;
   const noun = isPin ? 'PIN' : 'password';
 
@@ -46,6 +48,7 @@ export default function ChangePasswordModal({ open, onClose }) {
     e.preventDefault();
     if (isPin) {
       if (!new RegExp(`^\\d{${pinLength}}$`).test(next)) return setError(`PIN must be exactly ${pinLength} digits`);
+      if (isWeakPin(next)) return setError(WEAK_PIN_MESSAGE);
     } else if (next.length < 8) {
       return setError('New password must be at least 8 characters');
     }
@@ -70,8 +73,14 @@ export default function ChangePasswordModal({ open, onClose }) {
     <Modal open={open} title="Change password" onClose={close}>
       <form onSubmit={submit} className="space-y-4">
         <Alert>{error}</Alert>
-        {isAdmin && <SegmentedControl value={mode} onChange={switchMode} options={MODES} />}
-        <Field label="Current password" required>
+        <div>
+          <span className="mb-1.5 block text-sm font-medium text-slate-700">New PIN or password</span>
+          <SegmentedControl value={isPin ? mode : 'text'} onChange={switchMode} options={modes} />
+          <span className="mt-1.5 block text-xs leading-relaxed text-slate-500">
+            {isAdmin ? ADMIN_PASSWORD_HINT : PASSWORD_HINT}
+          </span>
+        </div>
+        <Field label="Current PIN or password" required>
           <Input
             type="password"
             autoComplete="current-password"
